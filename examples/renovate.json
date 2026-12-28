@@ -19,8 +19,8 @@
       "matchStrings": [
         "ci-ref:\\s*\"?(?<currentDigest>[a-f0-9]{40})\"?"
       ],
-      "depNameTemplate": "rook/rook-ci",
-      "packageNameTemplate": "https://github.com/rook/rook-ci",
+      "depNameTemplate": "subhamkrai/test-centralised-ci",
+      "packageNameTemplate": "https://github.com/subhamkrai/test-centralised-ci",
       "datasourceTemplate": "git-refs",
       "currentValueTemplate": "main"
     }
@@ -29,14 +29,14 @@
   "packageRules": [
     {
       "description": "Group the uses: sha and the ci-ref: sha into one PR.",
-      "matchPackageNames": ["rook/rook-ci"],
+      "matchPackageNames": ["subhamkrai/test-centralised-ci"],
       "groupName": "rook-ci",
       "pinDigests": true
     },
     {
       "description": "Release branches do not auto-bump; humans decide.",
       "matchBaseBranches": ["/^release-/"],
-      "matchPackageNames": ["rook/rook-ci"],
+      "matchPackageNames": ["subhamkrai/test-centralised-ci"],
       "enabled": false
     }
   ]

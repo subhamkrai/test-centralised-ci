@@ -16,7 +16,7 @@
 
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../lib/common.sh"
 
-CI_REPO="${CI_REPO:-rook/rook-ci}"
+CI_REPO="${CI_REPO:-subhamkrai/test-centralised-ci}"
 WF_DIR=".github/workflows"
 EX_DIR="examples"
 

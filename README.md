@@ -1,5 +1,13 @@
 # rook-ci
 
+> **Prototype.** Every repository reference in this repo currently points at
+> `subhamkrai/test-centralised-ci`. When this moves to its permanent home
+> (likely under `rook/`), search and replace that string — it appears in the
+> `repository:` of every checkout step, in every example's `uses:` line, and
+> as the `CI_REPO` default in `scripts/lint/check-pins.sh` and
+> `check-examples.sh`. Relocating also rewrites `uses:` in every consumer
+> branch, so prototype against **forks** until the home is decided.
+
 Shared CI for `rook/rook`, `red-hat-storage/rook`, `rook/kubectl-rook-ceph` and
 `red-hat-storage/odf-cli` — all branches of each.
 
@@ -50,7 +58,7 @@ Everything a branch's CI does is visible in that branch:
 
 ```yaml
   integration:
-    uses: rook/rook-ci/.github/workflows/integration.yml@<sha> # v0.1.0
+    uses: subhamkrai/test-centralised-ci/.github/workflows/integration.yml@<sha> # v0.1.0
     with:
       ci-ref: "<sha>"
       go-version-file: go.mod
@@ -121,7 +129,7 @@ Single branch `main`, plus semver tags for human reference. Consumers pin the
 **40-character SHA**, with the tag in a trailing comment:
 
 ```yaml
-uses: rook/rook-ci/.github/workflows/lint.yml@3f7a9c2... # v1.4.0
+uses: subhamkrai/test-centralised-ci/.github/workflows/lint.yml@3f7a9c2... # v1.4.0
 ```
 
 Contract: inputs may be **added as inert-optional**, never removed, never

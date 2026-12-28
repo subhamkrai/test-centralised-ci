@@ -24,7 +24,7 @@ permissions:
 
 jobs:
   lint:
-    uses: rook/rook-ci/.github/workflows/lint.yml@0000000000000000000000000000000000000000 # v0.1.0
+    uses: subhamkrai/test-centralised-ci/.github/workflows/lint.yml@0000000000000000000000000000000000000000 # v0.1.0
     with:
       ci-ref: "0000000000000000000000000000000000000000"
       go-version-file: go.mod
@@ -36,7 +36,7 @@ jobs:
       check-pins: true
 
   build-unit:
-    uses: rook/rook-ci/.github/workflows/build-unit.yml@0000000000000000000000000000000000000000 # v0.1.0
+    uses: subhamkrai/test-centralised-ci/.github/workflows/build-unit.yml@0000000000000000000000000000000000000000 # v0.1.0
     with:
       ci-ref: "0000000000000000000000000000000000000000"
       go-version-file: go.mod
@@ -46,7 +46,7 @@ jobs:
       coverage: true
 
   integration:
-    uses: rook/rook-ci/.github/workflows/integration.yml@0000000000000000000000000000000000000000 # v0.1.0
+    uses: subhamkrai/test-centralised-ci/.github/workflows/integration.yml@0000000000000000000000000000000000000000 # v0.1.0
     with:
       ci-ref: "0000000000000000000000000000000000000000"
       go-version-file: go.mod

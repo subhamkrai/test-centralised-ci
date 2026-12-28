@@ -123,7 +123,7 @@ jobs:
       - name: Checkout rook-ci
         uses: actions/checkout@v5
         with:
-          repository: rook/rook-ci
+          repository: subhamkrai/test-centralised-ci
           ref: ${{ inputs.ci-ref }}
           path: .ci
           persist-credentials: false

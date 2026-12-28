@@ -13,7 +13,7 @@
 
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../lib/common.sh"
 
-CI_REPO="${CI_REPO:-rook/rook-ci}"
+CI_REPO="${CI_REPO:-subhamkrai/test-centralised-ci}"
 
 dirs=("$@")
 ((${#dirs[@]})) || dirs=(".github/workflows")
