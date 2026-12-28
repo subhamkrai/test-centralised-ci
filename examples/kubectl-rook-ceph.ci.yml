@@ -1,0 +1,47 @@
+# Copy to: rook/kubectl-rook-ceph  .github/workflows/ci.yml
+#
+# Everything this branch's CI does is visible here. Nothing is inherited from
+# rook-ci, so bumping the pin below changes the CI *code* and never silently
+# changes a version or a target.
+#
+# Replace the zero-sha with a real 40-char rook-ci commit. The SHA appears
+# twice -- in `uses:` (which cannot take an expression) and in `ci-ref:`
+# (which the checkout step needs). Renovate keeps them in sync; see
+# examples/renovate.json.
+
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [master, main]
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    uses: rook/rook-ci/.github/workflows/lint.yml@0000000000000000000000000000000000000000 # v0.1.0
+    with:
+      ci-ref: "0000000000000000000000000000000000000000"
+      go-version-file: go.mod
+      runner: ubuntu-24.04
+      golangci-version: v1.64.8
+      golangci-timeout: 10m
+      codespell: true
+      shellcheck: true
+      check-pins: true
+
+  build-unit:
+    uses: rook/rook-ci/.github/workflows/build-unit.yml@0000000000000000000000000000000000000000 # v0.1.0
+    with:
+      ci-ref: "0000000000000000000000000000000000000000"
+      go-version-file: go.mod
+      runner: ubuntu-24.04
+      timeout-minutes: 20
+      packages: "./..."
+      coverage: true
+
+  # No integration job: this repo does not stand up clusters. A repo opts out
+  # of a pipeline stage by not calling its workflow -- there is no `enabled`
+  # flag to remember.

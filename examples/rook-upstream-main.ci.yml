@@ -1,0 +1,62 @@
+# Copy to: rook/rook  (branch master)  .github/workflows/ci.yml
+#
+# Same three workflows as release-4.14, entirely different data. Put the two
+# files side by side: the duplication between them is values that genuinely
+# differ, not logic. The logic they share lives once, in rook-ci.
+#
+# A `main` branch is the one place a central default would have been
+# convenient, since it wants to track current versions. The replacement is
+# Renovate: `go-version-file: go.mod` means Renovate bumping go.mod moves CI
+# with it, and a customManager bumps golangci-version and the kind node
+# versions in this file. Rollout becomes N reviewed PRs instead of one silent
+# inherit -- which is the right trade when two of the four repos are
+# community-governed.
+
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    uses: rook/rook-ci/.github/workflows/lint.yml@0000000000000000000000000000000000000000 # v0.1.0
+    with:
+      ci-ref: "0000000000000000000000000000000000000000"
+      go-version-file: go.mod
+      runner: ubuntu-24.04
+      golangci-version: v1.64.8 # renovate: datasource=github-releases depName=golangci/golangci-lint
+      golangci-timeout: 15m
+      codespell: true
+      shellcheck: true
+      check-pins: true
+
+  build-unit:
+    uses: rook/rook-ci/.github/workflows/build-unit.yml@0000000000000000000000000000000000000000 # v0.1.0
+    with:
+      ci-ref: "0000000000000000000000000000000000000000"
+      go-version-file: go.mod
+      runner: ubuntu-24.04
+      timeout-minutes: 40
+      packages: "./..."
+      coverage: true
+
+  integration:
+    uses: rook/rook-ci/.github/workflows/integration.yml@0000000000000000000000000000000000000000 # v0.1.0
+    with:
+      ci-ref: "0000000000000000000000000000000000000000"
+      go-version-file: go.mod
+      runner: ubuntu-24.04
+      k8s-provider: kind
+      k8s-versions: '["v1.31.4","v1.32.0"]'
+      suites: '["smoke","object","file","block"]'
+      ceph-image: quay.io/ceph/ceph:v19.2.0
+      timeout-minutes: 90
+      retries: 1
+      # Upstream takes fork PRs. Only safe because the suite is kind +
+      # public images and receives no secrets.
+      fork-prs: true

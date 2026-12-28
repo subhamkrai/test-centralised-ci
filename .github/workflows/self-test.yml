@@ -1,0 +1,80 @@
+# rook-ci's own CI.
+#
+# Four repos and every one of their branches execute this code, so rook-ci
+# needs stricter CI than any of its consumers.
+name: self-test
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 3 * * *" # nightly canary, see below
+
+permissions:
+  contents: read
+
+jobs:
+  shellcheck:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - run: sudo apt-get update && sudo apt-get install -y shellcheck
+      - run: ./scripts/lint/shellcheck.sh
+
+  shfmt:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v5
+        with: { go-version: stable }
+      - run: go install mvdan.cc/sh/v3/cmd/shfmt@latest
+      # xargs, not $(...): unquoted command substitution word-splits (SC2046).
+      - run: git ls-files '*.sh' | xargs shfmt -d -i 2 -ci
+
+  actionlint:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      # Catches what is expensive here: bad fromJSON, invalid `if:`
+      # expressions, unknown contexts, shell bugs inside `run:`.
+      - uses: raven-actions/actionlint@v2
+
+  # The example callers are the documentation. If they drift from the
+  # workflows' required inputs, the docs are lying -- so lint them like code.
+  examples:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: Pins are internally consistent
+        run: ./scripts/lint/check-pins.sh examples
+      - name: Every required input is passed by every example
+        run: ./scripts/lint/check-examples.sh
+
+  # Nightly canary: run the consumers' CI against rook-ci@main so breakage is
+  # found here, before a tag is cut, rather than in 20+ Renovate PRs.
+  canary:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        repo:
+          - rook/kubectl-rook-ceph
+          - red-hat-storage/odf-cli
+          - rook/rook
+          - red-hat-storage/rook
+    steps:
+      - name: Dispatch consumer CI against rook-ci@main
+        env:
+          GH_TOKEN: ${{ secrets.CANARY_DISPATCH_TOKEN }}
+          REPO: ${{ matrix.repo }}
+        run: |
+          # TODO: each consumer needs a ci-canary.yml with workflow_dispatch
+          # taking a ci-ref input, pointed at rook-ci@main rather than a sha.
+          gh workflow run ci-canary.yml \
+            --repo "$REPO" --ref main --field ci-ref=main

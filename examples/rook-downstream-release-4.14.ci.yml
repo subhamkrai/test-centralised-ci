@@ -1,0 +1,56 @@
+# Copy to: red-hat-storage/rook  (branch release-4.14)  .github/workflows/ci.yml
+#
+# A frozen release branch. Every version it tests against is written here, in
+# this branch, under this branch's review. When rook-ci changes, bumping the
+# pin brings new CI *mechanism* and nothing else -- v1.27/v1.28 and Ceph 18.2
+# stay exactly as a human last set them. That is the whole reason there are no
+# policy defaults in rook-ci.
+#
+# Compare examples/rook-upstream-main.ci.yml: same workflows, different data.
+
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [release-4.14]
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    uses: rook/rook-ci/.github/workflows/lint.yml@0000000000000000000000000000000000000000 # v0.1.0
+    with:
+      ci-ref: "0000000000000000000000000000000000000000"
+      go-version-file: go.mod
+      runner: ubuntu-22.04
+      golangci-version: v1.55.2 # frozen: newer linters flag code we will not change here
+      golangci-timeout: 15m
+      codespell: true
+      shellcheck: true
+      check-pins: true
+
+  build-unit:
+    uses: rook/rook-ci/.github/workflows/build-unit.yml@0000000000000000000000000000000000000000 # v0.1.0
+    with:
+      ci-ref: "0000000000000000000000000000000000000000"
+      go-version-file: go.mod
+      runner: ubuntu-22.04
+      timeout-minutes: 45
+      packages: "./..."
+      coverage: true
+
+  integration:
+    uses: rook/rook-ci/.github/workflows/integration.yml@0000000000000000000000000000000000000000 # v0.1.0
+    with:
+      ci-ref: "0000000000000000000000000000000000000000"
+      go-version-file: go.mod
+      runner: ubuntu-22.04-16core
+      k8s-provider: kind
+      k8s-versions: '["v1.27.3","v1.28.9"]'
+      suites: '["smoke","multus","external-cluster"]'
+      ceph-image: quay.io/ceph/ceph:v18.2.4
+      timeout-minutes: 120
+      retries: 1
+      fork-prs: false

@@ -1,0 +1,165 @@
+# Reusable workflow: integration
+#
+# NO POLICY DEFAULTS. Every value that picks a version or a target is
+# `required: true` -- the consumer branch owns it, it is visible in that
+# branch's git blame, and bumping this repo's pin can never silently change
+# what a branch tests.
+#
+# The only inputs with defaults are inert ones: their default means "do nothing
+# extra". That is what lets a new input be added later without breaking all
+# 20+ caller branches at once.
+#
+# There is no `enabled` input. A repo that does not want integration simply
+# does not call this workflow.
+name: integration
+
+on:
+  workflow_call:
+    inputs:
+      # ---- required: the consumer branch decides -------------------------
+      ci-ref:
+        description: >-
+          40-char SHA of rook-ci to check out for scripts. MUST equal the SHA
+          the caller used in `uses:`. GitHub forbids expressions in `uses:`, so
+          this cannot be derived; Renovate keeps the two in sync.
+        type: string
+        required: true
+
+      go-version-file:
+        description: >-
+          Path setup-go reads the Go version from. Normally "go.mod".
+          Prefer this over go-version: it keeps the version out of CI config
+          entirely, so Renovate bumping go.mod moves CI with it.
+        type: string
+        required: true
+
+      runner:
+        description: >-
+          runs-on label, e.g. "ubuntu-24.04" or "ubuntu-24.04-16core".
+          Do NOT point this at a self-hosted runner for a public repo on
+          pull_request -- see README "Security".
+        type: string
+        required: true
+
+      k8s-provider:
+        description: 'Cluster provider: "kind" or "minikube". Selects scripts/setup/<provider>.sh.'
+        type: string
+        required: true
+
+      k8s-versions:
+        description: >-
+          JSON array of full Kubernetes versions, e.g. '["v1.31.4","v1.32.0"]'.
+          One axis of the job matrix. Must be vX.Y.Z; the script rejects
+          anything else.
+        type: string
+        required: true
+
+      suites:
+        description: >-
+          JSON array of suite names, e.g. '["smoke","multus"]'. The other matrix
+          axis. Each becomes `make test-integration SUITE=<name>` in the
+          consumer repo. Lowercase alphanumeric and dashes only.
+        type: string
+        required: true
+
+      ceph-image:
+        description: >-
+          Fully qualified Ceph image, e.g. "quay.io/ceph/ceph:v19.2.0" or a
+          registry.redhat.io image for downstream. Passed to the suite as
+          $CEPH_IMAGE.
+        type: string
+        required: true
+
+      timeout-minutes:
+        description: Per-matrix-job timeout. Typical range 30-120.
+        type: number
+        required: true
+
+      # ---- optional: default means "do nothing extra" --------------------
+      go-version:
+        description: >-
+          Escape hatch. When non-empty this overrides go-version-file. Leave
+          unset unless the branch genuinely cannot derive from go.mod.
+        type: string
+        default: ""
+
+      retries:
+        description: Re-runs of a failing suite before giving up. 0 = no retry.
+        type: number
+        default: 0
+
+      fork-prs:
+        description: >-
+          Run on pull requests from forks. Only safe when the suite is fully
+          self-contained (kind + public images): fork PRs get no secrets and a
+          read-only token.
+        type: boolean
+        default: false
+
+    # No `secrets:` block, deliberately. Anything needing credentials belongs
+    # in a push-triggered release workflow, not here.
+
+permissions:
+  contents: read
+
+jobs:
+  integration:
+    if: >-
+      inputs.fork-prs ||
+      github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.fork == false
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # Cross product, built by GitHub. No resolver job needed.
+        k8s: ${{ fromJSON(inputs.k8s-versions) }}
+        suite: ${{ fromJSON(inputs.suites) }}
+    steps:
+      - name: Checkout consumer repo
+        uses: actions/checkout@v5
+
+      - name: Checkout rook-ci
+        uses: actions/checkout@v5
+        with:
+          repository: rook/rook-ci
+          ref: ${{ inputs.ci-ref }}
+          path: .ci
+          persist-credentials: false
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ inputs.go-version }}
+          go-version-file: ${{ inputs.go-version-file }}
+          cache: true
+
+      - name: Provision cluster
+        env:
+          PROVIDER: ${{ inputs.k8s-provider }}
+          K8S_VERSION: ${{ matrix.k8s }}
+        run: .ci/scripts/setup/"${PROVIDER}".sh --k8s "$K8S_VERSION"
+
+      - name: Run suite
+        env:
+          # Values reach bash through the environment, never by ${{ }}
+          # interpolation into the shell line. See README "Security".
+          SUITE: ${{ matrix.suite }}
+          CEPH_IMAGE: ${{ inputs.ceph-image }}
+          RETRIES: ${{ inputs.retries }}
+          TIMEOUT: ${{ inputs.timeout-minutes }}
+        run: >-
+          .ci/scripts/test/integration.sh
+          --suite "$SUITE" --retries "$RETRIES" --timeout "$TIMEOUT"
+
+      - name: Collect logs
+        if: failure()
+        run: .ci/scripts/collect-logs.sh
+
+      - name: Upload artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-${{ matrix.k8s }}-${{ matrix.suite }}
+          path: _artifacts/
+          retention-days: 7

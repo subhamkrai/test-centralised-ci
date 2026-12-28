@@ -1,0 +1,120 @@
+# Reusable workflow: build + unit tests
+#
+# NO POLICY DEFAULTS -- see integration.yml for the rule.
+name: build-unit
+
+on:
+  workflow_call:
+    inputs:
+      # ---- required ------------------------------------------------------
+      ci-ref:
+        description: 40-char SHA of rook-ci. MUST equal the SHA in `uses:`.
+        type: string
+        required: true
+
+      go-version-file:
+        description: Path setup-go reads the Go version from. Normally "go.mod".
+        type: string
+        required: true
+
+      runner:
+        description: runs-on label, e.g. "ubuntu-24.04".
+        type: string
+        required: true
+
+      timeout-minutes:
+        description: Job timeout. Typical range 15-60.
+        type: number
+        required: true
+
+      packages:
+        description: >-
+          Go package pattern for build/vet/test, e.g. "./...". Reaches a shell,
+          so the script restricts it to a safe charset.
+        type: string
+        required: true
+
+      # ---- optional: default means "do nothing extra" --------------------
+      go-version:
+        description: Escape hatch; overrides go-version-file when non-empty.
+        type: string
+        default: ""
+
+      go-versions:
+        description: >-
+          JSON array of Go versions to test against, e.g. '["1.22","1.23"]'.
+          Default '[]' means "no extra matrix" -- test once, using
+          go-version-file. Only set this on branches that must support more
+          than one Go release.
+        type: string
+        default: "[]"
+
+      coverage:
+        description: Produce a coverage profile and report the total.
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  # Single-version path: the usual case, Go version comes from go.mod.
+  unit:
+    if: inputs.go-versions == '[]'
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with:
+          repository: rook/rook-ci
+          ref: ${{ inputs.ci-ref }}
+          path: .ci
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ inputs.go-version }}
+          go-version-file: ${{ inputs.go-version-file }}
+          cache: true
+      - env:
+          PACKAGES: ${{ inputs.packages }}
+          COVERAGE: ${{ inputs.coverage }}
+        run: |
+          # Note: the runner's default shell is `bash -e`, so a bare
+          # `[[ ... ]] && cmd` whose test is false would abort the step.
+          args=(--packages "$PACKAGES")
+          if [[ "$COVERAGE" == "true" ]]; then
+            args+=(--coverage)
+          fi
+          .ci/scripts/test/unit.sh "${args[@]}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: unit-artifacts
+          path: _artifacts/
+          retention-days: 7
+
+  # Multi-version path: only runs when a branch explicitly asks for a matrix.
+  unit-matrix:
+    if: inputs.go-versions != '[]'
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    strategy:
+      fail-fast: false
+      matrix:
+        go: ${{ fromJSON(inputs.go-versions) }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with:
+          repository: rook/rook-ci
+          ref: ${{ inputs.ci-ref }}
+          path: .ci
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ matrix.go }}
+          cache: true
+      - env:
+          PACKAGES: ${{ inputs.packages }}
+        run: .ci/scripts/test/unit.sh --packages "$PACKAGES"

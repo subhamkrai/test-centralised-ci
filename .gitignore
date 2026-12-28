@@ -1,0 +1,8 @@
+# Artifacts produced by scripts/ when run locally (CI_ARTIFACTS_DIR).
+_artifacts/
+
+# Consumer checkout path used by the reusable workflows.
+.ci/
+
+.DS_Store
+*.swp
