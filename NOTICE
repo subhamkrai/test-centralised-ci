@@ -1,0 +1,62 @@
+This repository contains files copied from other projects, each licensed under
+the Apache License, Version 2.0. Where the original file carried a copyright
+header it is preserved verbatim; many of these scripts never had one upstream,
+and this file is their attribution.
+
+From https://github.com/rook/rook (tests/scripts/), unless noted:
+
+  scripts/common/collect-logs.sh            from tests/scripts/collect-logs.sh
+  scripts/rook/auto-grow-storage.sh
+  scripts/rook/blockDevicePV.sh
+  scripts/rook/build-release.sh
+  scripts/rook/check-markdown-links-internal.sh
+  scripts/rook/create-bluestore-partitions.sh
+  scripts/rook/create-dev-cluster.sh
+  scripts/rook/csiaddons.sh
+  scripts/rook/deploy-validate-vault.sh
+  scripts/rook/gen_release_notes.sh
+  scripts/rook/generate-tls-config.sh
+  scripts/rook/github-action-helper.sh
+  scripts/rook/localPathPV.sh
+  scripts/rook/multus/                      (9 scripts + 4 yaml)
+  scripts/rook/sync-csi-operator.sh
+  scripts/rook/validate_cluster.sh
+
+All of the above are byte-identical to their upstream source except two, which
+carry the deltas described in README.md:
+
+  scripts/rook/github-action-helper.sh      two behaviours made env flags
+  scripts/rook/csiaddons.sh                 CSIADDONS_VERSION made an override
+
+From https://github.com/red-hat-storage/rook (tests/scripts/, release-5.1).
+These two are taken from the downstream copy, see README.md for why:
+
+  scripts/rook/build-release-downstream.sh  downstream only
+  scripts/rook/validate_modified_files.sh   downstream superset
+
+From https://github.com/rook/kubectl-rook-ceph (tests/). Its four duplicated
+disk helpers are removed; it calls rook's helper by function name instead:
+
+  scripts/kubectl-rook-ceph/github-action-helper.sh
+
+From https://github.com/red-hat-storage/odf-cli (tests/ and scripts/). Its
+three duplicated disk helpers are removed; it calls rook's helper by function
+name instead, which also supplies the block_dev it called but never defined:
+
+  scripts/odf-cli/github-action-helper.sh
+  scripts/odf-cli/download-odf-nightly.sh
+
+Consolidated from all three, replacing eight copies of one function:
+
+  scripts/common/setup-minikube.sh          the install_minikube_with_none_driver
+                                            that existed in red-hat-storage/rook
+                                            release-4.14/4.15/4.18-4.21,
+                                            rook/kubectl-rook-ceph and
+                                            red-hat-storage/odf-cli. minikube and
+                                            crictl versions are now derived from
+                                            the kubernetes version rather than
+                                            pinned, and --container-runtime=docker
+                                            (present only in the kubectl-rook-ceph
+                                            and odf-cli copies) is always set.
+
+Copyright The Rook Authors.

@@ -1,0 +1,55 @@
+name: Actionlint
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+# cancel the in-progress workflow when PR is refreshed.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.head_ref || github.sha }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  actionlint:
+    name: actionlint
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: raven-actions/actionlint@b2c081142d48083ced1b35912160cab58b91b816 # v2
+
+  sha-pins:
+    name: actions pinned to a sha
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: every action must be pinned to a 40-char sha
+        shell: bash --noprofile --norc -eo pipefail {0}
+        run: |
+          # Consumers will pin this repo by sha. That does not pin what this
+          # repo uses: an unpinned foo/bar@v2 here still resolves at run time,
+          # inside their CI.
+          #
+          # Allowlist, not a blocklist. An earlier version matched a few known
+          # bad forms (@v1, @main, @master) and so let @v4.1.2, @latest, a
+          # branch name and a short sha straight through -- including the
+          # @latest that this repo's README criticises downstream for using.
+          # Require the good form instead: either a local ./path action, or a
+          # 40-char hex sha.
+          unpinned=$(grep -rn --include='*.y*ml' -E '^[[:space:]]*-?[[:space:]]*uses:' .github/ |
+            grep -vE 'uses:[[:space:]]+\./' |
+            grep -vE 'uses:[[:space:]]+[^[:space:]]+@[0-9a-f]{40}([[:space:]]|$)' || true)
+          if [ -n "$unpinned" ]; then
+            echo "$unpinned"
+            echo "::error::pin the actions above to a 40-char sha"
+            exit 1
+          fi

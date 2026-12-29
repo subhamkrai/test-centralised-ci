@@ -1,0 +1,49 @@
+name: Codespell
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+# cancel the in-progress workflow when PR is refreshed.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.head_ref || github.sha }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  codespell:
+    name: codespell
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: codespell
+        uses: codespell-project/actions-codespell@8f01853be192eb0f849a5c7d721450e7a467c579 # master
+        with:
+          # LICENSE: codespell flags "complies" in the Apache text.
+          skip: .git,*.png,*.jpg,*.svg,*.sum,./LICENSE
+          # Copied from rook's own codespell config. The scripts here come
+          # from rook verbatim, so they need the same allowances or they fail
+          # here while passing upstream.
+          #   ser, ist: MIME types.  ba, te: daemon/udev test identifiers.
+          #   iam: Identity and Access Management.  ro, RO: read-only.
+          #   aks: Amazon Kubernetes Service.  keyserver: flag to apt-key.
+          ignore_words_list: aks,keyserver,atleast,ser,ist,ba,iam,te,parm,assigment,ro,RO,addin,NotIn,Parth,UpToDate
+          check_filenames: true
+          check_hidden: true
+
+  misspell:
+    name: misspell
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: reviewdog/action-misspell@e7d3587f2dc1c4648266ac00a4ab7142273e8300 # v1.31.2

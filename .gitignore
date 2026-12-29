@@ -1,8 +1,20 @@
-# Artifacts produced by scripts/ when run locally (CI_ARTIFACTS_DIR).
-_artifacts/
+# Local environment overrides for the scripts, e.g. DEPLOY_NETWORK_POLICY
+# or REQUIRE_CLIENTPROFILE when reproducing a CI run on your own machine.
+.env
+.env.*
 
-# Consumer checkout path used by the reusable workflows.
-.ci/
+# Editors and local tooling
+/.vscode/
+/.idea/
+/.direnv/
+/.work
+/.cache
 
+# Where a consumer checks this repo out. Present if you reproduce a
+# consumer's CI locally; never committed here.
+/.ci/
+
+# OS cruft
 .DS_Store
+Thumbs.db
 *.swp
