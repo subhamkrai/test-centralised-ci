@@ -504,6 +504,26 @@ function remove_cluster_prerequisites() {
   (cd "${REPO_DIR}/deploy/examples" && kubectl delete -f crds.yaml -f common.yaml)
 }
 
+function remove_gcloud_in_runner() {
+  gcloud_sdk_root=$(gcloud info --format='value(installation.sdk_root)')
+  gcloud_global_config=$(gcloud info --format='value(config.paths.global_config_dir)')
+
+  echo "will remove directory : $gcloud_sdk_root"
+  echo "will remove directory : $gcloud_global_config"
+
+  sudo rm -fr "$gcloud_sdk_root"
+  sudo rm -fr "$gcloud_global_config"
+
+  sudo apt-get remove -y '^dotnet-.*'
+  sudo apt-get remove -y '^llvm-.*'
+  sudo apt-get remove -y 'php.*'
+  sudo apt-get remove -y '^mongodb-.*'
+  sudo apt-get remove -y '^mysql-.*'
+  sudo apt-get remove -y azure-cli google-chrome-stable firefox powershell mono-devel libgl1-mesa-dri
+  sudo apt-get autoremove -y
+  sudo apt-get clean
+}
+
 function deploy_manifest_with_local_build() {
   if [[ "$1" == "deploy/examples/operator.yaml" || "$1" == "operator.yaml" ]]; then
     sed -i "s|deployCsiAddons: false|deployCsiAddons: true|g" $1
