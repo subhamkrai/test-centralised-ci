@@ -1,0 +1,64 @@
+name: "Setup kind cluster"
+description: "Creates a kind cluster with centrally pinned helm/kind-action"
+
+inputs:
+  kubernetes-version:
+    description: "Kubernetes version tag for kindest/node:<version> and kubectl_version"
+    required: true
+  kind-version:
+    description: "Kind CLI version (e.g., v0.22.0 for K8s 1.25-1.27, v0.32.0 for newer branches)"
+    required: false
+    default: "v0.32.0"
+  node-image-repo:
+    description: "Container image repository (override for downstream mirrors)"
+    required: false
+    default: "kindest/node"
+  config:
+    description: "Path to kind config file (relative to consumer repo)"
+    required: false
+    default: "tests/config/kind-config.yaml"
+  cluster-name:
+    description: "Name of the kind cluster"
+    required: false
+    default: "kind"
+  wait:
+    description: "Wait timeout for control plane readiness"
+    required: false
+    default: "300s"
+  ignore-failed-clean:
+    description: "Ignore cleanup failures when ephemeral runner holds /dev mounts"
+    required: false
+    default: "true"
+  create-host-paths:
+    description: "Pre-create /var/lib/rook and /run/udev hostPaths before kind bind-mounts them"
+    required: false
+    default: "true"
+
+runs:
+  using: "composite"
+  steps:
+    - name: create the host paths kind bind-mounts
+      if: inputs.create-host-paths == 'true'
+      shell: bash --noprofile --norc -eo pipefail -x {0}
+      run: |
+        # kind-config.yaml bind-mounts these into the node. Docker would create
+        # a missing hostPath as a root-owned directory; make them first so the
+        # ownership matches what the disk helpers expect.
+        sudo mkdir -p /var/lib/rook /run/udev
+
+    - name: create kind cluster
+      uses: helm/kind-action@ef37e7f390d99f746eb8b610417061a60e82a6cc # v1.14.0
+      with:
+        # Pin kind; its release sets which kindest/node image versions are available.
+        version: ${{ inputs.kind-version }}
+        # Each matrix kubernetes-version needs a published kindest/node:<version> image.
+        node_image: ${{ inputs.node-image-repo }}:${{ inputs.kubernetes-version }}
+        # kubectl comes from the action; keep it on the cluster's own minor
+        # rather than the action's much newer default.
+        kubectl_version: ${{ inputs.kubernetes-version }}
+        # See the config; it bind-mounts the host paths the disk-prep helpers need.
+        config: ${{ inputs.config }}
+        cluster_name: ${{ inputs.cluster-name }}
+        wait: ${{ inputs.wait }}
+        # Runner is ephemeral; some jobs hold node devices via the /dev mount, wedging teardown.
+        ignore_failed_clean: ${{ inputs.ignore-failed-clean }}
